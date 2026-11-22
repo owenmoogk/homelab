@@ -1,0 +1,32 @@
+# WireGuard VPN with a web UI (wg-easy). Run from this folder: docker compose up -d
+# config/ (wg0.conf, wg0.json: server and client keys) and .env are not in git.
+name: vpn
+
+services:
+  wg-easy:
+    image: ghcr.io/wg-easy/wg-easy:14
+    container_name: wg-easy
+    restart: unless-stopped
+    network_mode: host
+    cap_add: [NET_ADMIN, SYS_MODULE]
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    volumes:
+      - ./config:/etc/wireguard
+      - /lib/modules:/lib/modules:ro
+    environment:
+      WG_HOST: ${WG_HOST:?set WG_HOST in .env}
+      WG_DEFAULT_DNS: 1.1.1.1,8.8.8.8
+      PASSWORD_HASH: ${PASSWORD_HASH:?set PASSWORD_HASH in .env}
+      # NAT and firewall rules for VPN clients, added when wg0 comes up. ${WAN_IF} is
+      # the server's outbound interface (ip -4 route get 1.1.1.1).
+      WG_POST_UP: >-
+        /usr/sbin/iptables-nft -t nat -C POSTROUTING -s 10.8.0.0/24 -o ${WAN_IF} -j MASQUERADE || /usr/sbin/iptables-nft -t nat -A POSTROUTING -s 10.8.0.0/24 -o ${WAN_IF} -j MASQUERADE;
+        /usr/sbin/iptables-nft -C INPUT -p udp --dport 51820 -j ACCEPT || /usr/sbin/iptables-nft -I INPUT 1 -p udp --dport 51820 -j ACCEPT;
+        /usr/sbin/iptables-nft -C FORWARD -i wg0 -o ${WAN_IF} -j ACCEPT || /usr/sbin/iptables-nft -I FORWARD 1 -i wg0 -o ${WAN_IF} -j ACCEPT;
+        /usr/sbin/iptables-nft -C FORWARD -i ${WAN_IF} -o wg0 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT || /usr/sbin/iptables-nft -I FORWARD 1 -i ${WAN_IF} -o wg0 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+      WG_POST_DOWN: >-
+        /usr/sbin/iptables-nft -t nat -D POSTROUTING -s 10.8.0.0/24 -o ${WAN_IF} -j MASQUERADE 2>/dev/null || true;
+        /usr/sbin/iptables-nft -D INPUT -p udp --dport 51820 -j ACCEPT 2>/dev/null || true;
+        /usr/sbin/iptables-nft -D FORWARD -i wg0 -o ${WAN_IF} -j ACCEPT 2>/dev/null || true;
+        /usr/sbin/iptables-nft -D FORWARD -i ${WAN_IF} -o wg0 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT 2>/dev/null || true

@@ -1,0 +1,5 @@
+# Secrets and state: back these up off the server, never commit them.
+.env
+!.env.example
+vpn/config/
+vpn/backups/
