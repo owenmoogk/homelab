@@ -90,8 +90,15 @@ Cron runs both at night, to the NAS share mounted at `/mnt/nas/minecraft` (`//na
 ```
 
 - `skyblock-server/` → `skyblock-server/server_backup_*.tar.gz`
-- app state and VPN keys (`backup/backup-state.sh`) → `server-state/state_backup_*.tar.gz`
+- app state and VPN keys (`backup/backup-state.sh`) → one archive per app:
+  `server-state/<app>/<app>_*.tar.gz` for `the-compiler`, `learn-mcp` and `vpn`
 
-Both keep 30 days. To restore the state, untar into a scratch folder and copy `learn-mcp/` to
-`~/learn-mcp/data`, `the-compiler/` to `~/the-compiler/data`, and `vpn/` to `~/homelab/vpn`
-(`config/` files go back as root: `sudo cp wg0.* ~/homelab/vpn/config/`).
+Both keep 30 days (per app folder for the state). The app list is the `APPS` array at the top
+of `backup-state.sh`; adding an app is one line. If one app fails the others still run and the
+script exits non-zero (check `backup/backup.log`). Older combined `server-state/state_backup_*`
+archives from before the split age out on their own.
+
+To restore an app, untar its archive into a scratch folder and copy the contents back:
+`the-compiler` to `~/the-compiler/data`, `learn-mcp` to `~/learn-mcp/data`, `vpn` to
+`~/homelab/vpn` (`.env` as is; `config/` files go back as root:
+`sudo cp config/wg0.* ~/homelab/vpn/config/`).
