@@ -3,3 +3,4 @@
 !.env.example
 vpn/config/
 vpn/backups/
+backup/backup.log
