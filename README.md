@@ -12,7 +12,7 @@ Each app has its own folder in the home directory:
 | `~/homelab/vpn` | WireGuard VPN + web UI (wg-easy) | Docker Compose (`vpn/compose.yaml`) | by hand |
 | `~/learn-mcp` | Waterloo LEARN MCP server, `127.0.0.1:8787` | Docker Compose | CI on each `v*` tag of [owenmoogk/learn-mcp](https://github.com/owenmoogk/learn-mcp) |
 | `~/the-compiler` | The Compiler backend, `127.0.0.1:8788` | Docker Compose | CI on each `v*` tag of [owenmoogk/the-compiler](https://github.com/owenmoogk/the-compiler) |
-| `~/skyblock-server` | Fabric Minecraft server | natively (`start_server.sh`) | by hand |
+| `~/skyblock-server` | Fabric Minecraft server | natively (`start_server.sh`) | `./deploy.sh` (pulls [owenmoogk/skyblock-server](https://github.com/owenmoogk/skyblock-server)) |
 
 `cloudflared` (systemd service, token-based tunnel configured in the Cloudflare dashboard)
 publishes `learnmcp.owenmoogk.com` → `localhost:8787`, `compiler.owenmoogk.com` → `localhost:8788`,
@@ -68,9 +68,13 @@ Day to day: `cd ~/<app> && docker compose ps | logs -f | restart`.
 
 ## Minecraft (`~/skyblock-server`)
 
-Not containerised. The NAS share is mounted at `/mnt/nas/minecraft` (systemd automount from
-`/etc/fstab`, credentials in `/etc/nas-minecraft.cred`). `backup.sh` copies the whole folder
-(minus `.backupignore`) to the NAS nightly; see Backups.
+Not containerised. The folder is a checkout of
+[owenmoogk/skyblock-server](https://github.com/owenmoogk/skyblock-server), which holds its mods,
+settings, datapacks and scripts; its README covers running, deploying and rebuilding it. Its own
+`backup.sh` copies the whole folder (minus `.backupignore`) to the NAS nightly; see Backups.
+
+The NAS share it backs up to is mounted at `/mnt/nas/minecraft` (systemd automount from
+`/etc/fstab`, credentials in `/etc/nas-minecraft.cred`); `backup-state.sh` uses it too.
 
 ## Where secrets and state live
 
