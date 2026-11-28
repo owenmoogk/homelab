@@ -30,3 +30,43 @@ services:
         /usr/sbin/iptables-nft -D INPUT -p udp --dport 51820 -j ACCEPT 2>/dev/null || true;
         /usr/sbin/iptables-nft -D FORWARD -i wg0 -o ${WAN_IF} -j ACCEPT 2>/dev/null || true;
         /usr/sbin/iptables-nft -D FORWARD -i ${WAN_IF} -o wg0 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT 2>/dev/null || true
+
+  # Nightly backup of config/ and .env to the NAS: one archive per night in
+  # /mnt/nas/minecraft/server-state/vpn/, kept 30 days. See "Backups" in the README.
+  backup:
+    image: offen/docker-volume-backup:v2.50.2
+    restart: unless-stopped
+    # Root, to read config/ (owned by root). DAC_OVERRIDE is still needed to read .env
+    # (owned by you, mode 600) and to write to the NAS share (owned by uid 1001).
+    user: "0:0"
+    # The image skips a missing archive folder without failing, so create it first.
+    entrypoint: ["sh", "-c", "mkdir -p \"$$BACKUP_ARCHIVE\" && exec backup -foreground"]
+    environment:
+      BACKUP_CRON_EXPRESSION: "45 3 * * *"   # UTC
+      BACKUP_FILENAME: vpn_%Y-%m-%d_%H-%M-%S.tar.gz
+      BACKUP_ARCHIVE: /nas/server-state/vpn
+      BACKUP_RETENTION_DAYS: "30"
+      BACKUP_PRUNING_PREFIX: vpn_
+    volumes:
+      - ./config:/backup/config:ro
+      - ./.env:/backup/.env:ro
+      # The NAS share (a systemd automount on the host). rslave lets the container see it
+      # mount and unmount after it has started.
+      - type: bind
+        source: /mnt/nas/minecraft
+        target: /nas
+        bind:
+          propagation: rslave
+    network_mode: none
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/lock
+    cap_drop: [ALL]
+    cap_add: [DAC_OVERRIDE]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: "3" }
